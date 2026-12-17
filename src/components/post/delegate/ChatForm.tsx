@@ -6,6 +6,7 @@ import z from "zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import { useAuth } from "../../../context/Auth";
+import { apiClient } from "../../../context/api/client";
 
 
 
@@ -45,20 +46,16 @@ export default function ChatForm({ postPublicId }: { postPublicId: string }) {
     useEffect(() => {
         setValue("message", values.message)
     }, [values])
-    const queryClenent = useQueryClient();
+    const queryClient = useQueryClient();
 
     const mutatePostComment = useMutation({
         mutationFn: async (form: Form) => {
 
-            const response = await axios.post(`/api/posts/${postPublicId}/comments`, form, {
-                headers: {
-                    Authorization: `Bearer ${accessToken}`
-                }
-            });
+            const response = await apiClient.post(`posts/${postPublicId}/comments`, form);
             return response.data;
         },
         onSuccess: () => {
-            queryClenent.invalidateQueries({
+            queryClient.invalidateQueries({
                 queryKey: ["posts", postPublicId, "comments"],
             });
         },
@@ -70,7 +67,6 @@ export default function ChatForm({ postPublicId }: { postPublicId: string }) {
         try {
             setDisabled(true);
             const res = await mutatePostComment.mutateAsync(e);
-            console.log(res)
             reset();
 
         } catch (error) {

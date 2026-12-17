@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useChat } from "./ChatForm";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { type InfiniteData, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../../context/Auth";
 import { jwtDecode, type JwtPayload } from "jwt-decode";
 import { getVote, type Comments } from "../model/CommentModel";
@@ -27,7 +27,6 @@ export function Comment({ comment, postPublicId }: { comment: Comments; postPubl
     useEffect(() => {
         setChat("" as string)
         if (accessToken) {
-
             const payload = jwtDecode<userInfo>(accessToken);
             setUserPublicId(payload.userInfo.userPublicId)
         }
@@ -63,25 +62,31 @@ export function Comment({ comment, postPublicId }: { comment: Comments; postPubl
 
     const deleteCommentMutation = useMutation({
         mutationFn: async () => {
-            const response = await apiClient.delete(`posts/${postPublicId}/comments/${comment.commentPublicId}`, {
-                headers: {
-                    Authorization: `Bearer ${accessToken}`
-                }
-            });
+            const response = await apiClient.delete(`posts/${postPublicId}/comments/${comment.commentPublicId}`);
             return response.data;
         },
         onSuccess: async () => {
-            queryClient.setQueryData<Comments[]>(["posts", postPublicId, "comments"],
-                (old) => old?.filter((c) => c.commentPublicId !== comment.commentPublicId)
+            queryClient.setQueryData<InfiniteData<{ data: Comments[], nextCursor: string | null }>>(["posts", postPublicId, "comments"],
+                (old) => {
+                    if (!old) return old;
+                    return {
+                        ...old,
+                        pages: old.pages.map(e => ({
+                            ...e,
+                            data: e.data.filter(e => e.commentPublicId != comment.commentPublicId)
+                        }))
+                    }
+                }
+                // (old) => old?.pages.filter((c) => c.commentPublicId !== comment.commentPublicId)
             )
 
             queryClient.invalidateQueries({
                 queryKey: ["posts", postPublicId, "comments"],
-                exact: true
+
             });
             await Promise.all([
                 queryClient.invalidateQueries({ queryKey: ["posts", postPublicId, "comments"], exact: true }),
-                queryClient.invalidateQueries({ queryKey: ["posts", "list"] })
+                queryClient.invalidateQueries({ queryKey: ["posts"] })
             ])
 
             //await router.invalidate()

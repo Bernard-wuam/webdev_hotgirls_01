@@ -1,4 +1,8 @@
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import {
+  infiniteQueryOptions,
+  queryOptions,
+  useQuery,
+} from "@tanstack/react-query";
 import { apiClient } from "../../../context/api/client";
 
 export type Comments = {
@@ -35,3 +39,25 @@ export const getVote = (postId: string, commentId: string) => {
     },
   });
 };
+
+export const commentQuerries = () => ({
+  all: () => ["posts"],
+  byPost: (postId: string) => [...commentQuerries().all(), postId, "comments"],
+
+  details: (postId: string) =>
+    infiniteQueryOptions({
+      queryKey: [...commentQuerries().byPost(postId)],
+      queryFn: async ({ pageParam }) => {
+        const { data } = await apiClient.get<{
+          data: Comments[];
+          nextCursor: string | null;
+        }>(`posts/${postId}/comments`, {
+          params: { nextCursor: pageParam ?? undefined, limit: 5 },
+        });
+
+        return data;
+      },
+      initialPageParam: null as string | null,
+      getNextPageParam: (lastPage) => lastPage.nextCursor,
+    }),
+});

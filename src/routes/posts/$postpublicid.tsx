@@ -1,10 +1,10 @@
-import { createFileRoute, Outlet, useRouter } from '@tanstack/react-router'
-import axios from 'axios';
+import { createFileRoute, Outlet, } from '@tanstack/react-router'
 import ChatForm from '../../components/post/delegate/ChatForm';
-import { noop, useQuery, useSuspenseQueries, useSuspenseQuery } from '@tanstack/react-query';
+import { noop, useInfiniteQuery, useQuery, useSuspenseInfiniteQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { CommentFeed } from '../../components/post/view/CommentsFeed';
 import { usePost, type Post } from '../../components/post/model/PostModel';
 import { getVote, usePostComment } from '../../components/post/model/CommentModel';
+import { commentQuerries } from '../../components/post/model/CommentModel';
 
 
 
@@ -13,7 +13,9 @@ export const Route = createFileRoute('/posts/$postpublicid')({
     loader: async ({ params, context }) => {
         const { postpublicid } = params;
         context.queryClient?.query(usePost(postpublicid))
-        void context.queryClient?.query(usePostComment(postpublicid)).catch(noop)
+        // void context.queryClient?.query(usePostComment(postpublicid)).catch(noop)
+
+        void context.queryClient?.infiniteQuery(commentQuerries().details(postpublicid)).catch(noop)
 
         // const { data, isLoading, isError } = getVote(postPublicId, comment.commentPublicId, accessToken);
         //     console.log(data, isLoading, isError, " ...the data");
@@ -28,7 +30,12 @@ function RouteComponent() {
 
     const { data } = useSuspenseQuery(usePost(postpublicid));
 
-    const commentsData = useQuery(usePostComment(postpublicid))
+    // const commentsData = useQuery(usePostComment(postpublicid))
+    // const commentsData = useInfiniteQuery(commentQuerries().details(postpublicid));
+
+    // console.log(commentsData.data.pages.flatMap.)
+
+
     return <section className='flex flex-col items-center md:items-start md:flex-row md:justify-center mt-10 gap-4 w-full'>
         <div className='flex flex-col gap-6 items-center'>
             <figure className='flex flex-col gap-2 w-fit'>
@@ -50,8 +57,14 @@ function RouteComponent() {
         <article className='flex flex-col gap-3 w-96 max-h-screen overflow-y-scroll
                       px-2 rounded-sm  '>
 
+
+
             {
-                <CommentFeed comments={commentsData} postPublicId={postpublicid} />
+                // <CommentFeed
+                //     comments={commentsData as Parameters<typeof CommentFeed>[0]['comments']}
+                //     postPublicId={postpublicid}
+                // />
+                <CommentFeed postPublicId={postpublicid}/>
             }
             <Outlet />
 
